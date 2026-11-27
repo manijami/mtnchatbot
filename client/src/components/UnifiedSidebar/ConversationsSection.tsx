@@ -4,6 +4,7 @@ import { useRecoilValue } from 'recoil';
 import type { InfiniteQueryObserverResult } from '@tanstack/react-query';
 import type { ConversationListResponse } from 'librechat-data-provider';
 import type { List } from 'react-virtualized';
+import type { ReactNode } from 'react';
 import {
   useProjectsInfiniteQuery,
   useConversationsInfiniteQuery,
@@ -37,7 +38,13 @@ import store from '~/store';
 
 const chatsHeaderTrailing = <ChatFilterMenu />;
 
-const ConversationsSection = memo(() => {
+type Props = {
+  showSearch?: boolean;
+  navigation?: ReactNode;
+  account?: ReactNode;
+};
+
+const ConversationsSection = memo(({ showSearch = true, navigation, account }: Props) => {
   const localize = useLocalize();
   const isSmallScreen = useDrawerViewport();
   const { setSidebarOpen } = useSidebarToggle();
@@ -220,14 +227,14 @@ const ConversationsSection = memo(() => {
   return (
     <ProjectNamesProvider data={projectsData} isPending={!projectsLoaded && !projectsFailed}>
       <div
-        className="flex h-full min-h-0 flex-col overflow-hidden pt-2 pb-3"
+        className={cn('flex h-full min-h-0 flex-col overflow-hidden', !navigation && 'pt-2 pb-3')}
         role="region"
         aria-label={localize('com_ui_chat_history')}
       >
         {/* The search field owns this row alone; filtering and ordering moved beside the
           Chats heading, where the list they act on is labelled. On mobile the field
           itself lives in the drawer's bottom bar, within thumb reach. */}
-        {!isSmallScreen && search.enabled && (
+        {showSearch && !isSmallScreen && search.enabled && (
           <div className="flex items-center px-3">
             <SearchBar isSmallScreen={isSmallScreen} />
           </div>
@@ -240,6 +247,7 @@ const ConversationsSection = memo(() => {
             {/* `min-h-full` keeps the sections filling a tall sidebar, so the chats
             list still claims the space below them when there is little to show. */}
             <div ref={setScrollContent} className="flex min-h-full flex-col">
+              {navigation}
               {!search.query && (
                 <ProjectsSection toggleNav={toggleNav} isAuthenticated={isAuthenticated} />
               )}
@@ -275,6 +283,7 @@ const ConversationsSection = memo(() => {
                 scrollViewport={scrollViewport}
                 scrollContent={scrollContent}
               />
+              {account}
             </div>
           </div>
           {/* The last row fades rather than being cut off, so a list that continues

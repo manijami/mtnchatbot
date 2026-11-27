@@ -1,11 +1,11 @@
 import React from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import type { NavLink } from '~/common';
 
 const mockSetActive = jest.fn();
 const mockOnSelectSpec = jest.fn();
-const mockHandleNewChatClick = jest.fn();
+const mockHandleNewChatClick = jest.fn((event: React.MouseEvent) => event.preventDefault());
 let mockActive = 'conversations';
 
 jest.mock('~/hooks', () => ({
@@ -51,15 +51,36 @@ jest.mock('~/hooks/Conversations/useNewChat', () => ({
   __esModule: true,
   default: () => ({ handleNewChatClick: mockHandleNewChatClick }),
 }));
-jest.mock('~/components/Nav/Settings', () => ({ settingsOpenAtom: {} }));
-jest.mock('~/components/SidePanel/Nav', () => ({ __esModule: true, default: () => null }));
+jest.mock('~/components/Nav/Settings', () => ({
+  settingsOpenAtom: jest.requireActual<typeof import('jotai')>('jotai').atom(false),
+}));
+jest.mock('recoil', () => ({ useRecoilValue: () => ({ enabled: false }) }));
+jest.mock('~/store', () => ({ __esModule: true, default: { search: {} } }));
+jest.mock('~/components/Nav/SearchBar', () => ({ __esModule: true, default: () => null }));
+jest.mock('~/components/UnifiedSidebar/ConversationsSection', () => ({
+  __esModule: true,
+  default: ({ navigation, account }: { navigation: React.ReactNode; account: React.ReactNode }) => (
+    <>
+      {navigation}
+      {account}
+    </>
+  ),
+}));
 jest.mock('~/lib/assets/lazy', () => ({ lazyWithRecovery: () => () => null }));
 
-import { MtnSidebarNav } from '../MtnSidebar';
+import MtnSidebar from '../MtnSidebar';
 
 const Icon = () => <svg />;
+const agentFormText = 'Agent configuration';
 const links: NavLink[] = [
   { id: 'conversations', title: 'com_ui_chat_history', label: '', icon: Icon },
+  {
+    id: 'agents',
+    title: 'com_sidepanel_agent_builder',
+    label: '',
+    icon: Icon,
+    Component: () => <p>{agentFormText}</p>,
+  },
   { id: 'prompts', title: 'com_ui_prompts', label: '', icon: Icon },
   { id: 'bookmarks', title: 'com_sidepanel_conversation_tags', label: '', icon: Icon },
 ] as unknown as NavLink[];
@@ -68,7 +89,7 @@ function WhereAmI() {
   return <output data-testid="path">{useLocation().pathname}</output>;
 }
 
-function renderNav(path = '/c/new', onNavigate = jest.fn()) {
+function renderNav(path = '/c/new', onNavigate = jest.fn((callback?: () => void) => callback?.())) {
   render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
@@ -76,7 +97,15 @@ function renderNav(path = '/c/new', onNavigate = jest.fn()) {
           path="*"
           element={
             <>
-              <MtnSidebarNav links={links} switchToHistory={false} onNavigate={onNavigate} />
+              <MtnSidebar
+                links={links}
+                switchToHistory={false}
+                onNavigate={onNavigate}
+                onExpand={jest.fn()}
+                isSmallScreen={false}
+                isSliding={false}
+                expanded
+              />
               <WhereAmI />
             </>
           }
@@ -103,7 +132,7 @@ describe('MtnSidebarNav', () => {
       'aria-current',
       'page',
     );
-    for (const name of ['com_ui_projects', 'com_ui_assistants', 'com_nav_my_files']) {
+    for (const name of ['com_ui_projects', 'com_ui_agents', 'com_nav_my_files']) {
       expect(screen.getByRole('button', { name })).toBeInTheDocument();
     }
   });
@@ -130,16 +159,16 @@ describe('MtnSidebarNav', () => {
 
   it('lists the MTN assistants (model specs) and starts a chat with the chosen one', () => {
     const onNavigate = renderNav();
-    const toggle = screen.getByRole('button', { name: 'com_ui_assistants' });
+    const toggle = screen.getByRole('button', { name: 'com_ui_agents' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(document.getElementById('mtn-assistants-list')).not.toBeVisible();
-
     fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
     const doc = screen.getByRole('button', {
       name: 'com_mtn_start_chat_with:MTN Document Assistant',
     });
-    expect(doc).toHaveTextContent('Creates MTN-branded files.');
+    expect(doc).toHaveAttribute('title', 'Creates MTN-branded files.');
     fireEvent.click(doc);
     expect(mockOnSelectSpec).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'mtn-document-assistant' }),
@@ -152,8 +181,39 @@ describe('MtnSidebarNav', () => {
     renderNav();
     fireEvent.click(screen.getByRole('button', { name: 'com_mtn_more_tools' }));
     expect(screen.queryByRole('button', { name: 'com_ui_chat_history' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'com_ui_prompts' }));
+    const dock = screen.getByRole('dialog', { name: 'com_mtn_more_tools' });
+    expect(screen.getByRole('heading', { name: 'com_mtn_tools_create' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'com_mtn_tools_personalise' })).toBeVisible();
+    const prompts = screen.getByRole('button', { name: 'com_ui_prompts' });
+    expect(dock).toContainElement(prompts);
+    fireEvent.click(prompts);
     expect(mockSetActive).toHaveBeenCalledWith('prompts');
+  });
+
+  it('filters the right dock and closes it on Escape', async () => {
+    renderNav();
+    const trigger = screen.getByRole('button', { name: 'com_mtn_more_tools' });
+    fireEvent.click(trigger);
+    const search = screen.getByRole('searchbox', { name: 'com_mtn_find_tool' });
+    fireEvent.change(search, { target: { value: 'prompts' } });
+    expect(screen.getByRole('button', { name: 'com_ui_prompts' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'com_ui_bookmarks' })).toBeNull();
+    fireEvent.keyDown(search, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(trigger).toHaveFocus());
+  });
+
+  it('opens the existing agent form with the navigation collapsed to a rail', () => {
+    mockActive = 'agents';
+    renderNav();
+    expect(screen.getByTestId('mtn-sidebar')).toHaveStyle({ width: '56px' });
+    expect(screen.getByRole('button', { name: 'com_ui_agents' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(screen.getByRole('dialog', { name: 'com_sidepanel_agent_builder' })).toHaveTextContent(
+      agentFormText,
+    );
   });
 
   it('does not offer the agents marketplace', () => {

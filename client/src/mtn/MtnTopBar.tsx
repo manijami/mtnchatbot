@@ -1,9 +1,11 @@
 /**
- * MTN fork: the yellow MTN top bar (black with a yellow rule in dark mode). Rendered by Root only
+ * MTN fork: the yellow MTN top bar. Rendered by Root only
  * when `interface.mtnLayout` is on.
  */
 import { memo, useCallback } from 'react';
+import { useAtom } from 'jotai';
 import { Menu, CircleHelp } from 'lucide-react';
+import { activePanelAtom, DEFAULT_PANEL } from '~/Providers/ActivePanelContext';
 import { initialsOf, useMtnOfficialAsset } from './useMtnLayout';
 import useSidebarToggle from '~/hooks/Nav/useSidebarToggle';
 import useSidebarState from '~/hooks/Nav/useSidebarState';
@@ -18,7 +20,10 @@ function MtnTopBar() {
   const localize = useLocalize();
   const { user } = useAuthContext();
   const { data: startupConfig } = useGetStartupConfig();
-  const { expanded } = useSidebarState();
+  const { expanded, isSmallScreen } = useSidebarState();
+  const [active, setActive] = useAtom(activePanelAtom);
+  const builderRail = !isSmallScreen && active === 'agents';
+  const navigationExpanded = expanded && !builderRail;
   const { setSidebarOpen } = useSidebarToggle();
   const officialLogo = useMtnOfficialAsset('logo/logo');
 
@@ -26,15 +31,21 @@ function MtnTopBar() {
   const showHelp = !!helpUrl && helpUrl !== '/';
   const name = user?.name ?? user?.username ?? '';
 
-  const toggleSidebar = useCallback(() => setSidebarOpen(!expanded), [expanded, setSidebarOpen]);
+  const toggleSidebar = useCallback(() => {
+    if (builderRail) {
+      setActive(DEFAULT_PANEL);
+    }
+    setSidebarOpen(!navigationExpanded);
+  }, [builderRail, navigationExpanded, setActive, setSidebarOpen]);
 
   return (
     <header className="mtn-topbar" data-testid="mtn-topbar">
       <button
+        id="mtn-sidebar-toggle"
         type="button"
         className="mtn-topbar-btn"
-        aria-label={localize(expanded ? 'com_nav_close_sidebar' : 'com_nav_open_sidebar')}
-        aria-expanded={expanded}
+        aria-label={localize(navigationExpanded ? 'com_nav_close_sidebar' : 'com_nav_open_sidebar')}
+        aria-expanded={navigationExpanded}
         aria-controls={MTN_SIDEBAR_ID}
         onClick={toggleSidebar}
       >

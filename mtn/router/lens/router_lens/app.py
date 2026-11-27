@@ -136,6 +136,8 @@ def build_app(settings: Settings, ledger: Ledger, client: httpx.AsyncClient | No
             return handled(guards.IMAGE_REPLY, "image attached")
         text = guards.real_user_text(messages)  # what the person typed, not an injected skill body
         office_kind = None if vision else guards.office_request(text)
+        multi_tool_agent = body.get("model") == settings.multi_tool_model
+        tool_followup = multi_tool_agent and guards.in_external_tool_loop(messages)
 
         # Documents tier: the request carries the MTN Office tools and the turn is about a file
         # (a new file, a tool exchange in progress, or a revision of a file made earlier).
@@ -151,9 +153,9 @@ def build_app(settings: Settings, ledger: Ledger, client: httpx.AsyncClient | No
                 docs_reason = "revision of an Office file"
         docs = docs_reason is not None
         if docs:
-            if settings.docs_instructions:
+            if settings.docs_instructions and not multi_tool_agent:
                 messages.insert(0, {"role": "system", "content": settings.docs_instructions})
-        else:
+        elif not multi_tool_agent:
             # Text tiers get no tools; earlier tool exchanges become plain text they accept.
             guards.strip_tools(body)
             guards.flatten_tool_history(messages)
@@ -164,16 +166,18 @@ def build_app(settings: Settings, ledger: Ledger, client: httpx.AsyncClient | No
         skill_step = not (vision or docs) and bool(settings.skill_route) and guards.in_skill_step(messages)
 
         # Image, Office and skill-step turns skip the judge.
-        judge_route = "none" if (vision or docs or skill_step) else "primary"
+        judge_route = "none" if (vision or docs or tool_followup or skill_step) else "primary"
         if vision:
             route = settings.vision_route
         elif docs:
             route = settings.docs_route
+        elif tool_followup:
+            route = settings.tools_route or settings.primary_route
         elif skill_step:
             route = settings.skill_route
         else:
             route = settings.primary_route
-        backup_route = settings.docs_backup_route if docs else settings.backup_route
+        backup_route = settings.docs_backup_route if (docs or tool_followup) else settings.backup_route
         try:
             upstream = await asyncio.wait_for(open_upstream(body, route), settings.first_byte_timeout)
             retry = upstream.status_code in RETRYABLE
@@ -215,6 +219,8 @@ def build_app(settings: Settings, ledger: Ledger, client: httpx.AsyncClient | No
         tier, shown_reason = describe(model, verdict_tier, reason, source)
         if docs:
             tier, shown_reason, source = "documents", docs_reason, "rule"
+        elif tool_followup:
+            tier, shown_reason, source = "capable", "MCP tool follow-up", "rule"
         elif skill_step:
             shown_reason, source = TIER_RULES["skill"], "rule"
         passthrough = {k: v for k, v in upstream.headers.items()

@@ -218,7 +218,7 @@ const settleRenders = async () => {
   }
 };
 
-const renderSection = (searchQuery = '') =>
+const renderSection = (searchQuery = '', props = {}) =>
   render(
     <QueryClientProvider client={createQueryClient()}>
       <RecoilRoot
@@ -237,7 +237,7 @@ const renderSection = (searchQuery = '') =>
         <BrowserRouter>
           <DndProvider backend={HTML5Backend}>
             <TickController />
-            <ConversationsSection />
+            <ConversationsSection {...props} />
           </DndProvider>
         </BrowserRouter>
       </RecoilRoot>
@@ -245,6 +245,16 @@ const renderSection = (searchQuery = '') =>
   );
 
 describe('ConversationsSection section order', () => {
+  it('keeps supplied navigation and account controls inside the chat list viewport', () => {
+    const { getByTestId } = renderSection('', {
+      navigation: <div data-testid="shell-navigation" />,
+      account: <div data-testid="shell-account" />,
+    });
+    const viewport = getByTestId('conversations-stub').closest('.overflow-y-auto');
+    expect(viewport).toContainElement(getByTestId('shell-navigation'));
+    expect(viewport).toContainElement(getByTestId('shell-account'));
+  });
+
   it('renders Pinned between Projects and Chats', async () => {
     const { getByTestId } = renderSection();
     await settleRenders();

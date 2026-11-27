@@ -29,6 +29,9 @@ class Settings:
     switchyard_url: str = "http://switchyard:4000"
     primary_route: str = "mtn-smart"
     backup_route: str = "mtn-smart-backup-judge"
+    multi_tool_model: str = "mtn-smart-v2"
+    tools_route: str | None = "mtn-smart-docs"
+    tools_backup_route: str | None = "mtn-smart-docs-backup"
     vision_route: str | None = "mtn-smart-vision"  # None: image turns get a polite refusal
     docs_route: str | None = "mtn-smart-docs"  # None: Office requests get the switch-assistant reply
     docs_backup_route: str | None = "mtn-smart-docs-backup"
@@ -69,6 +72,9 @@ def load_settings() -> Settings:
         switchyard_url=os.environ.get("SWITCHYARD_URL", "http://switchyard:4000").rstrip("/"),
         primary_route=os.environ.get("ROUTER_PRIMARY_ROUTE", "mtn-smart"),
         backup_route=os.environ.get("ROUTER_BACKUP_ROUTE", "mtn-smart-backup-judge"),
+        multi_tool_model=os.environ.get("ROUTER_MULTI_TOOL_MODEL", "mtn-smart-v2"),
+        tools_route=os.environ.get("ROUTER_TOOLS_ROUTE", "mtn-smart-docs") or None,
+        tools_backup_route=os.environ.get("ROUTER_TOOLS_BACKUP_ROUTE", "mtn-smart-docs-backup") or None,
         vision_route=os.environ.get("ROUTER_VISION_ROUTE", "mtn-smart-vision") or None,
         docs_route=os.environ.get("ROUTER_DOCS_ROUTE", "mtn-smart-docs") or None,
         docs_backup_route=os.environ.get("ROUTER_DOCS_BACKUP_ROUTE", "mtn-smart-docs-backup") or None,

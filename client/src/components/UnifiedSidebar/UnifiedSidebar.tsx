@@ -32,7 +32,7 @@ import { MtnSidebar } from '~/mtn';
 import Sidebar from './Sidebar';
 import { cn } from '~/utils';
 
-const noop = () => {};
+const finishDesktopNavigation = (afterSlide?: () => void) => afterSlide?.();
 
 function getInitialWidth(): number {
   const saved = localStorage.getItem('side:width');
@@ -337,7 +337,8 @@ function UnifiedSidebar({
           isSliding={isSliding}
           isSmallScreen={isSmallScreen}
           switchToHistory={switchToHistory}
-          onNavigate={isSmallScreen ? handleCollapse : noop}
+          onNavigate={isSmallScreen ? handleCollapse : finishDesktopNavigation}
+          onExpand={handleExpand}
         />
       </ActivePanelProvider>
     </SidebarChatProvider>

@@ -203,6 +203,20 @@ def in_tool_loop(messages: list) -> bool:
     return False
 
 
+def in_external_tool_loop(messages: list) -> bool:
+    """True after an MCP/tool call in the current turn, excluding LibreChat skill loading."""
+    names = _call_names(messages)
+    start = real_user_index(messages)
+    for message in (messages or [])[start + 1:]:
+        if any(_tool_name(call) not in SKILL_TOOL_NAMES for call in message.get("tool_calls") or []):
+            return True
+        if message.get("role") == "tool":
+            name = message.get("name") or names.get(message.get("tool_call_id"), "")
+            if name not in SKILL_TOOL_NAMES:
+                return True
+    return False
+
+
 def has_office_history(messages: list) -> bool:
     """True when an earlier turn called an MTN Office tool (a file exists to revise)."""
     for message in messages or []:

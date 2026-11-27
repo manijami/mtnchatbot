@@ -1,4 +1,5 @@
 import React, { useMemo, useCallback, useEffect, useRef, useState } from 'react';
+import { useSetAtom } from 'jotai';
 import { Plus } from 'lucide-react';
 import isEqual from 'lodash/isEqual';
 import { Button, useToastContext } from '@librechat/client';
@@ -40,6 +41,7 @@ import {
   getDefaultAgentFormValues,
 } from '~/utils';
 import { pruneAgentModelParameters, resolveAgentParameterSettings } from './parameters';
+import { activePanelAtom, DEFAULT_PANEL } from '~/Providers/ActivePanelContext';
 import { useResourcePermissions } from '~/hooks/useResourcePermissions';
 import { useSelectAgent, useLocalize, useAuthContext } from '~/hooks';
 import { useAgentPanelContext } from '~/Providers/AgentPanelContext';
@@ -482,6 +484,8 @@ export default function AgentPanel() {
     ) ?? 'user';
 
   const { onSelect: onSelectAgent } = useSelectAgent();
+  const setSidebarPanel = useSetAtom(activePanelAtom);
+  const mtnLayout = startupConfig?.interface?.mtnLayout === true;
 
   const modelsQuery = useGetModelsQuery({ refetchOnMount: 'always' });
   const basicAgentQuery = useGetAgentByIdQuery(current_agent_id);
@@ -962,9 +966,12 @@ export default function AgentPanel() {
 
   const handleSelectAgent = useCallback(() => {
     if (agent_id) {
+      if (mtnLayout) {
+        setSidebarPanel(DEFAULT_PANEL);
+      }
       onSelectAgent(agent_id);
     }
-  }, [agent_id, onSelectAgent]);
+  }, [agent_id, mtnLayout, onSelectAgent, setSidebarPanel]);
 
   const canEditAgent = useMemo(() => {
     if (!agentQuery.data?.id) {

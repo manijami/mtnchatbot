@@ -3781,10 +3781,16 @@
   "com_ui_terms_accept_failed": "Could not accept the terms. Please try again.",
   "com_mtn_app_name": "Employee AI",
   "com_mtn_help_new_tab": "Help and FAQ (opens in a new tab)",
+  "com_mtn_find_tool": "Find a tool…",
   "com_mtn_home": "MTN Employee AI home",
   "com_mtn_internal_workspace": "Internal workspace",
   "com_mtn_main_navigation": "Main",
   "com_mtn_more_tools": "More tools",
+  "com_mtn_no_tools": "No matching tools",
   "com_mtn_role_employee": "MTN employee",
-  "com_mtn_start_chat_with": "Start a new chat with {{0}}"
+  "com_mtn_start_chat_with": "Start a new chat with {{0}}",
+  "com_mtn_tools_advanced": "Advanced",
+  "com_mtn_tools_create": "Create & reuse",
+  "com_mtn_tools_other": "Other tools",
+  "com_mtn_tools_personalise": "Personalise"
 }

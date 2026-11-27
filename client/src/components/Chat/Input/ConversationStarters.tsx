@@ -72,7 +72,7 @@ const ConversationStarters = () => {
   }
 
   return (
-    <div className="mt-2 mb-8 flex w-full flex-wrap items-stretch justify-center gap-2 px-4">
+    <div className="mtn-starters mt-2 mb-8 flex w-full flex-wrap items-stretch justify-center gap-2 px-4">
       {conversation_starters
         .slice(0, Constants.MAX_CONVO_STARTERS)
         .map((text: string, index: number) => (

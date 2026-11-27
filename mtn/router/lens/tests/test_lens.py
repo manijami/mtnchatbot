@@ -427,6 +427,11 @@ def docs_request(client, messages, stream=True):
                                                      "messages": messages, "tools": OFFICE_TOOLS})
 
 
+def v2_request(client, messages, tools, stream=True):
+    return client.post("/v1/chat/completions", json={"model": "mtn-smart-v2", "stream": stream,
+                                                     "messages": messages, "tools": tools})
+
+
 def make_docs(fake, **overrides):
     return make(fake, docs_instructions="You are the MTN Document Assistant.", show_footer=True, **overrides)
 
@@ -513,6 +518,39 @@ def test_without_office_tools_an_office_request_still_gets_the_switch_reply(fake
     r = ask(client, "Can u make a powerpoint on saturn?")
     assert "MTN Document Assistant" in _content(r)
     assert fake.requests == []
+
+
+def test_router_v2_keeps_mixed_mcp_tools_on_the_classifier_route(fake):
+    tools = OFFICE_TOOLS + [{"type": "function", "function": {
+        "name": "search_messages_mcp_mtn-outlook", "parameters": {"type": "object"}}}]
+    fake.set("mtn-smart", headers=FAST_HEADERS, body=sse(chunk("I can check that."), chunk(finish="stop")))
+    client, _ = make(fake)
+    with client:
+        response = v2_request(client, [{"role": "user", "content": "Check today's messages."}], tools)
+    assert response.status_code == 200
+    assert fake.requests[0]["model"] == "mtn-smart"
+    assert fake.requests[0]["tools"] == tools
+
+
+def test_router_v2_keeps_tool_history_on_capable_followup_route(fake):
+    tools = OFFICE_TOOLS + [{"type": "function", "function": {
+        "name": "search_messages_mcp_mtn-outlook", "parameters": {"type": "object"}}}]
+    history = [{"role": "user", "content": "Check today's messages."},
+               {"role": "assistant", "content": "", "tool_calls": [{"id": "mail-1", "type": "function",
+                "function": {"name": "search_messages_mcp_mtn-outlook", "arguments": "{}"}}]},
+               {"role": "tool", "tool_call_id": "mail-1", "name": "search_messages_mcp_mtn-outlook",
+                "content": "No synthetic messages."}]
+    fake.set("mtn-smart-docs", headers={"x-model-router-selected-model": DOCS_MODEL},
+             body=sse(chunk("No messages were returned."), chunk(finish="stop")))
+    client, ledger = make(fake)
+    with client:
+        response = v2_request(client, history, tools)
+    assert response.status_code == 200
+    sent = fake.requests[0]
+    assert sent["model"] == "mtn-smart-docs"
+    assert sent["tools"] == tools
+    assert sent["messages"] == history
+    assert ledger.recent[0].reason == "MCP tool follow-up"
 
 
 @pytest.mark.parametrize("text,expected", [
